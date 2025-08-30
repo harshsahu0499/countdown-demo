@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Countdown</title>
+  <style>
+    :root{
+      --bg:#0f172a;      /* slate-900 */
+      --panel:#111827;   /* gray-900 */
+      --accent:#22d3ee;  /* cyan-400 */
+      --text:#e5e7eb;    /* gray-200 */
+      --muted:#9ca3af;   /* gray-400 */
+      --danger:#ef4444;  /* red-500 */
+      --ok:#10b981;      /* emerald-500 */
+    }
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:radial-gradient(80% 120% at 50% 0%, #111827, #0b1024 70%);
+      color:var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      display:flex; align-items:center; justify-content:center;
+    }
+    .wrap{width:min(900px,92vw);}
+    .card{
+      background:linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border:1px solid rgba(255,255,255,0.08);
+      border-radius:18px; padding:22px; box-shadow:0 10px 30px rgba(0,0,0,.3);
+    }
+    h1{margin:0 0 12px; font-weight:700; font-size:clamp(22px,3vw,28px)}
+    .inputs{display:flex; gap:10px; flex-wrap:wrap; align-items:end}
+    label{display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--muted)}
+    input[type="number"]{
+      appearance:textfield; -moz-appearance:textfield;
+      width:90px; padding:10px 12px; font-size:18px; color:var(--text);
+      border-radius:12px; border:1px solid rgba(255,255,255,0.15);
+      background:#0b1228; outline:none; transition:.2s;
+    }
+    input[type="number"]:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(34,211,238,.2)}
+    .buttons{display:flex; gap:10px; flex-wrap:wrap}
+    button{cursor:pointer; border:none; padding:12px 16px; border-radius:12px; font-weight:600; letter-spacing:.2px}
+    .primary{background:var(--accent); color:#001018}
+    .ghost{background:transparent; color:var(--text); border:1px solid rgba(255,255,255,0.18)}
+    .danger{background:transparent; color:var(--danger); border:1px solid rgba(239,68,68,.4)}
+    .ok{background:transparent; color:var(--ok); border:1px solid rgba(16,185,129,.4)}
+    .display{ text-align:center; margin:18px 0 8px }
+    .time{ font-variant-numeric:tabular-nums; font-weight:800; letter-spacing:1px;
+           font-size: clamp(42px, 12vw, 140px)}
+    .sub{ color:var(--muted); font-size:14px }
+    .progress{height:10px; border-radius:999px; background:rgba(255,255,255,.08); overflow:hidden;}
+    .bar{height:100%; width:0%; background:linear-gradient(90deg, var(--accent), #60a5fa)}
+    .flash{ animation: flash 700ms ease-in-out 3 }
+    @keyframes flash{0%,100%{background-color:transparent}50%{background-color:rgba(239,68,68,.18)}}
+    .grid{display:grid; grid-template-columns: 1fr auto; gap:18px; align-items:center}
+    .actions{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap}
+    .hint{font-size:12px; color:var(--muted)}
+    .center{display:flex; align-items:center; justify-content:center}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="card">
+      <h1>Countdown</h1>
+      <div class="grid">
+        <div class="inputs">
+          <label>Hours
+            <input id="hours" type="number" min="0" max="999" value="0" />
+          </label>
+          <label>Minutes
+            <input id="minutes" type="number" min="0" max="59" value="5" />
+          </label>
+          <label>Seconds
+            <input id="seconds" type="number" min="0" max="59" value="0" />
+          </label>
+        </div>
+        <div class="actions">
+          <button class="ghost" id="fullscreenBtn" title="Toggle Fullscreen">Fullscreen</button>
+          <button class="ok" id="preset5">+5m</button>
+          <button class="ok" id="preset10">+10m</button>
+          <button class="ok" id="preset30">+30m</button>
+        </div>
+      </div>
+
+      <div class="display">
+        <div class="time" id="time">00:05:00</div>
+        <div class="sub" id="status">Ready</div>
+      </div>
+      <div class="progress"><div class="bar" id="bar"></div></div>
+
+      <div style="margin-top:16px" class="buttons">
+        <button class="primary" id="startBtn">Start</button>
+        <button class="ghost" id="pauseBtn" disabled>Pause</button>
+        <button class="danger" id="resetBtn" disabled>Reset</button>
+      </div>
+      <div class="hint" style="margin-top:10px">Tip: Press <b>Enter</b> to Start/Pause. The tab title shows the remaining time.</div>
+    </div>
+  </div>
+
+  <script>
+    const h = document.getElementById('hours');
+    const m = document.getElementById('minutes');
+    const s = document.getElementById('seconds');
+    const timeEl = document.getElementById('time');
+    const statusEl = document.getElementById('status');
+    const bar = document.getElementById('bar');
+    const card = document.getElementById('card');
+
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    const preset5 = document.getElementById('preset5');
+    const preset10 = document.getElementById('preset10');
+    const preset30 = document.getElementById('preset30');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+    let interval = null;
+    let endTime = null; // timestamp in ms
+    let totalMs = 0;    // initial duration in ms
+    let remainingMs = 0; // for pause/resume
+    let running = false;
+
+    // Web Audio beep when finished
+    let audioCtx = null;
+    function beep(){
+      try{
+        if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.value = 880;
+        o.connect(g); g.connect(audioCtx.destination);
+        g.gain.setValueAtTime(0.001, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.5, audioCtx.currentTime + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
+        o.start(); o.stop(audioCtx.currentTime + 0.65);
+      }catch(e){ /* ignore */ }
+    }
+
+    function clampInputs(){
+      h.value = Math.max(0, Math.min(999, +h.value||0));
+      m.value = Math.max(0, Math.min(59, +m.value||0));
+      s.value = Math.max(0, Math.min(59, +s.value||0));
+    }
+
+    function format(ms){
+      const total = Math.max(0, Math.round(ms/1000));
+      const hh = Math.floor(total/3600);
+      const mm = Math.floor((total%3600)/60);
+      const ss = total%60;
+      return `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+    }
+
+    function updateDisplay(ms){
+      timeEl.textContent = format(ms);
+      document.title = `${format(ms)} • Countdown`;
+      const p = totalMs > 0 ? (1 - (ms/totalMs)) * 100 : 0;
+      bar.style.width = Math.max(0, Math.min(100, p)) + '%';
+    }
+
+    function getInputMs(){
+      clampInputs();
+      return ((+h.value||0)*3600 + (+m.value||0)*60 + (+s.value||0)) * 1000;
+    }
+
+    function setFromMs(ms){
+      const total = Math.max(0, Math.round(ms/1000));
+      const hh = Math.floor(total/3600);
+      const mm = Math.floor((total%3600)/60);
+      const ss = total%60;
+      h.value = hh; m.value = mm; s.value = ss;
+      updateDisplay(ms);
+    }
+
+    function start(){
+      if(running) return;
+      totalMs = remainingMs || getInputMs();
+      if(totalMs <= 0) { statusEl.textContent = 'Enter a time > 0'; return; }
+      endTime = Date.now() + totalMs;
+      interval = setInterval(tick, 200);
+      running = true;
+      statusEl.textContent = 'Running…';
+      startBtn.textContent = 'Resume';
+      startBtn.disabled = true; // until paused
+      pauseBtn.disabled = false;
+      resetBtn.disabled = false;
+      card.classList.remove('flash');
+    }
+
+    function pause(){
+      if(!running) return;
+      running = false;
+      clearInterval(interval);
+      remainingMs = Math.max(0, endTime - Date.now());
+      statusEl.textContent = 'Paused';
+      startBtn.disabled = false;
+      pauseBtn.disabled = true;
+    }
+
+    function reset(){
+      running = false; clearInterval(interval);
+      endTime = null; remainingMs = 0; bar.style.width = '0%';
+      statusEl.textContent = 'Ready';
+      startBtn.textContent = 'Start';
+      startBtn.disabled = false; pauseBtn.disabled = true; resetBtn.disabled = true;
+      updateDisplay(getInputMs());
+      card.classList.remove('flash');
+    }
+
+    function finish(){
+      running = false; clearInterval(interval);
+      updateDisplay(0);
+      statusEl.textContent = 'Done';
+      pauseBtn.disabled = true; startBtn.disabled = false; startBtn.textContent = 'Start';
+      remainingMs = 0; bar.style.width = '100%';
+      card.classList.add('flash');
+      beep();
+    }
+
+    function tick(){
+      const ms = endTime - Date.now();
+      if(ms <= 0){ finish(); return; }
+      updateDisplay(ms);
+    }
+
+    // Wire up controls
+    startBtn.addEventListener('click', ()=>{ start(); });
+    pauseBtn.addEventListener('click', ()=>{ pause(); });
+    resetBtn.addEventListener('click', ()=>{ reset(); });
+
+    // Enter toggles start/pause
+    window.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter'){
+        if(running) pause(); else start();
+      }
+    });
+
+    // Update big display as inputs change
+    [h,m,s].forEach(inp=>{
+      inp.addEventListener('input', ()=>{ if(!running){ updateDisplay(getInputMs()); }});
+      inp.addEventListener('blur', ()=> clampInputs());
+    });
+
+    // Presets add minutes to current input when not running
+    function addMinutes(n){ if(running) return; const ms = getInputMs() + n*60*1000; setFromMs(ms); }
+    preset5.addEventListener('click', ()=> addMinutes(5));
+    preset10.addEventListener('click', ()=> addMinutes(10));
+    preset30.addEventListener('click', ()=> addMinutes(30));
+
+    // Fullscreen toggle
+    fullscreenBtn.addEventListener('click', async ()=>{
+      if(!document.fullscreenElement) await document.documentElement.requestFullscreen().catch(()=>{});
+      else await document.exitFullscreen().catch(()=>{});
+    });
+
+    // Initialize display from default inputs
+    updateDisplay(getInputMs());
+  </script>
+</body>
+</html>
