@@ -6,20 +6,20 @@
   <title>Countdown</title>
   <style>
     :root{
-      --bg:#0f172a;      /* slate-900 */
-      --panel:#111827;   /* gray-900 */
-      --accent:#22d3ee;  /* cyan-400 */
-      --text:#e5e7eb;    /* gray-200 */
-      --muted:#9ca3af;   /* gray-400 */
-      --danger:#ef4444;  /* red-500 */
-      --ok:#10b981;      /* emerald-500 */
+      --bg:#0f172a;
+      --panel:#111827;
+      --accent:#22d3ee;
+      --text:#e5e7eb;
+      --muted:#9ca3af;
+      --danger:#ef4444;
+      --ok:#10b981;
     }
     html,body{height:100%}
     body{
       margin:0;
       background:radial-gradient(80% 120% at 50% 0%, #111827, #0b1024 70%);
       color:var(--text);
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
       display:flex; align-items:center; justify-content:center;
     }
     .wrap{width:min(900px,92vw);}
@@ -32,14 +32,13 @@
     .inputs{display:flex; gap:10px; flex-wrap:wrap; align-items:end}
     label{display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--muted)}
     input[type="number"]{
-      appearance:textfield; -moz-appearance:textfield;
       width:90px; padding:10px 12px; font-size:18px; color:var(--text);
       border-radius:12px; border:1px solid rgba(255,255,255,0.15);
       background:#0b1228; outline:none; transition:.2s;
     }
     input[type="number"]:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(34,211,238,.2)}
     .buttons{display:flex; gap:10px; flex-wrap:wrap}
-    button{cursor:pointer; border:none; padding:12px 16px; border-radius:12px; font-weight:600; letter-spacing:.2px}
+    button{cursor:pointer; border:none; padding:12px 16px; border-radius:12px; font-weight:600;}
     .primary{background:var(--accent); color:#001018}
     .ghost{background:transparent; color:var(--text); border:1px solid rgba(255,255,255,0.18)}
     .danger{background:transparent; color:var(--danger); border:1px solid rgba(239,68,68,.4)}
@@ -50,12 +49,12 @@
     .sub{ color:var(--muted); font-size:14px }
     .progress{height:10px; border-radius:999px; background:rgba(255,255,255,.08); overflow:hidden;}
     .bar{height:100%; width:0%; background:linear-gradient(90deg, var(--accent), #60a5fa)}
+    .percent{text-align:center; font-size:16px; margin-top:6px; color:var(--accent); font-weight:600}
     .flash{ animation: flash 700ms ease-in-out 3 }
     @keyframes flash{0%,100%{background-color:transparent}50%{background-color:rgba(239,68,68,.18)}}
     .grid{display:grid; grid-template-columns: 1fr auto; gap:18px; align-items:center}
     .actions{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap}
     .hint{font-size:12px; color:var(--muted)}
-    .center{display:flex; align-items:center; justify-content:center}
   </style>
 </head>
 <body>
@@ -75,7 +74,7 @@
           </label>
         </div>
         <div class="actions">
-          <button class="ghost" id="fullscreenBtn" title="Toggle Fullscreen">Fullscreen</button>
+          <button class="ghost" id="fullscreenBtn">Fullscreen</button>
           <button class="ok" id="preset5">+5m</button>
           <button class="ok" id="preset10">+10m</button>
           <button class="ok" id="preset30">+30m</button>
@@ -87,13 +86,14 @@
         <div class="sub" id="status">Ready</div>
       </div>
       <div class="progress"><div class="bar" id="bar"></div></div>
+      <div class="percent" id="percent">0%</div>
 
       <div style="margin-top:16px" class="buttons">
         <button class="primary" id="startBtn">Start</button>
         <button class="ghost" id="pauseBtn" disabled>Pause</button>
         <button class="danger" id="resetBtn" disabled>Reset</button>
       </div>
-      <div class="hint" style="margin-top:10px">Tip: Press <b>Enter</b> to Start/Pause. The tab title shows the remaining time.</div>
+      <div class="hint" style="margin-top:10px">Press <b>Enter</b> to Start/Pause. Tab title shows remaining time.</div>
     </div>
   </div>
 
@@ -104,28 +104,25 @@
     const timeEl = document.getElementById('time');
     const statusEl = document.getElementById('status');
     const bar = document.getElementById('bar');
-    const card = document.getElementById('card');
+    const percentEl = document.getElementById('percent');
 
     const startBtn = document.getElementById('startBtn');
     const pauseBtn = document.getElementById('pauseBtn');
     const resetBtn = document.getElementById('resetBtn');
-
     const preset5 = document.getElementById('preset5');
     const preset10 = document.getElementById('preset10');
     const preset30 = document.getElementById('preset30');
     const fullscreenBtn = document.getElementById('fullscreenBtn');
 
     let interval = null;
-    let endTime = null; // timestamp in ms
-    let totalMs = 0;    // initial duration in ms
-    let remainingMs = 0; // for pause/resume
+    let endTime = null;
+    let totalMs = 0;
+    let remainingMs = 0;
     let running = false;
 
-    // Web Audio beep when finished
-    let audioCtx = null;
     function beep(){
       try{
-        if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const o = audioCtx.createOscillator();
         const g = audioCtx.createGain();
         o.type = 'sine'; o.frequency.value = 880;
@@ -134,7 +131,7 @@
         g.gain.exponentialRampToValueAtTime(0.5, audioCtx.currentTime + 0.01);
         g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
         o.start(); o.stop(audioCtx.currentTime + 0.65);
-      }catch(e){ /* ignore */ }
+      }catch(e){}
     }
 
     function clampInputs(){
@@ -156,6 +153,7 @@
       document.title = `${format(ms)} • Countdown`;
       const p = totalMs > 0 ? (1 - (ms/totalMs)) * 100 : 0;
       bar.style.width = Math.max(0, Math.min(100, p)) + '%';
+      percentEl.textContent = `${p.toFixed(1)}%`;
     }
 
     function getInputMs(){
@@ -181,10 +179,9 @@
       running = true;
       statusEl.textContent = 'Running…';
       startBtn.textContent = 'Resume';
-      startBtn.disabled = true; // until paused
+      startBtn.disabled = true;
       pauseBtn.disabled = false;
       resetBtn.disabled = false;
-      card.classList.remove('flash');
     }
 
     function pause(){
@@ -204,7 +201,6 @@
       startBtn.textContent = 'Start';
       startBtn.disabled = false; pauseBtn.disabled = true; resetBtn.disabled = true;
       updateDisplay(getInputMs());
-      card.classList.remove('flash');
     }
 
     function finish(){
@@ -213,7 +209,6 @@
       statusEl.textContent = 'Done';
       pauseBtn.disabled = true; startBtn.disabled = false; startBtn.textContent = 'Start';
       remainingMs = 0; bar.style.width = '100%';
-      card.classList.add('flash');
       beep();
     }
 
@@ -223,37 +218,31 @@
       updateDisplay(ms);
     }
 
-    // Wire up controls
-    startBtn.addEventListener('click', ()=>{ start(); });
-    pauseBtn.addEventListener('click', ()=>{ pause(); });
-    resetBtn.addEventListener('click', ()=>{ reset(); });
+    startBtn.addEventListener('click', ()=> start());
+    pauseBtn.addEventListener('click', ()=> pause());
+    resetBtn.addEventListener('click', ()=> reset());
 
-    // Enter toggles start/pause
     window.addEventListener('keydown', (e)=>{
       if(e.key === 'Enter'){
         if(running) pause(); else start();
       }
     });
 
-    // Update big display as inputs change
     [h,m,s].forEach(inp=>{
       inp.addEventListener('input', ()=>{ if(!running){ updateDisplay(getInputMs()); }});
       inp.addEventListener('blur', ()=> clampInputs());
     });
 
-    // Presets add minutes to current input when not running
     function addMinutes(n){ if(running) return; const ms = getInputMs() + n*60*1000; setFromMs(ms); }
     preset5.addEventListener('click', ()=> addMinutes(5));
     preset10.addEventListener('click', ()=> addMinutes(10));
     preset30.addEventListener('click', ()=> addMinutes(30));
 
-    // Fullscreen toggle
     fullscreenBtn.addEventListener('click', async ()=>{
       if(!document.fullscreenElement) await document.documentElement.requestFullscreen().catch(()=>{});
       else await document.exitFullscreen().catch(()=>{});
     });
 
-    // Initialize display from default inputs
     updateDisplay(getInputMs());
   </script>
 </body>
